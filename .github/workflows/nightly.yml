@@ -99,8 +99,12 @@ jobs:
       - name: Upgrade npm to the version Gutenberg requires
         run: |
           # The fork checkout is stale until startend.js merges upstream, so read upstream trunk.
-          required=$(curl -fsSL https://raw.githubusercontent.com/WordPress/gutenberg/trunk/package.json \
+          # --retry with --retry-all-errors survives transient 5xx from raw.githubusercontent.com
+          # (a one-off 503 killed the 2026-12-26 run).
+          required=$(curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            https://raw.githubusercontent.com/WordPress/gutenberg/trunk/package.json \
             | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).devEngines.packageManager.version.replace(/^[^0-9]*/, '')")
+          test -n "$required" # fail here rather than passing an empty version to npm install
           echo "Upstream requires npm >= $required"
           npm install -g "npm@${required}"
           npm --version
